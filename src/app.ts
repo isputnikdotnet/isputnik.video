@@ -20,7 +20,7 @@ import { Hardware, detectGpu, type GpuCapabilities } from "./hardware.js";
 import { HlsBusyError, HlsError, HlsSessions, HlsSupersededError, buildPlan, fileStamp, legacyOf, playlist, variantOf, type HlsPlan, type HlsRefusal, type HlsWho, type SegmentData } from "./hls.js";
 import { isInside, isMapped } from "./mounts.js";
 import { VIDEO_FOLDER, folderPlaces, folderProblem, readMountinfo, videoRootIn } from "./video-folder.js";
-import { readVideoFolder, saveVideoFolder, detectionSchema, mergeConversion, readConversion, readCopies, readDetection, readJobs, saveConversion, saveCopies, saveDetection, saveJobs } from "./settings.js";
+import { readHomeSweepsAt, readVideoFolder, saveHomeSweepsAt, saveVideoFolder, detectionSchema, mergeConversion, readConversion, readCopies, readDetection, readJobs, saveConversion, saveCopies, saveDetection, saveJobs } from "./settings.js";
 import { COPY_LIMITS, Copies, copySettingsSchema, estimateCopySeconds, jobSettingsSchema, type CopyKey } from "./copies.js";
 import { Bucket, throttled } from "./throttle.js";
 import { KeepReady, keepReadySchema, type KeepReadyRow } from "./keep-ready.js";
@@ -155,7 +155,14 @@ const libraryBodySchema = z.object({
   language: z.string().trim().regex(/^[a-z]{2}(-[A-Za-z]{2})?$/).default("en")
 });
 
-const syncBodySchema = z.object({ ids: z.array(libraryIdSchema).max(1000) });
+const syncBodySchema = z.object({
+  ids: z.array(libraryIdSchema).max(1000),
+  /** Home 4.108+: the day's sweep runs on home's schedule, not the engine's timer. */
+  sweepByHome: z.boolean().optional()
+});
+/** How long home's word that it schedules the sweep holds: it syncs every six
+ *  hours, so a day of silence means it no longer does (or is gone). */
+const HOME_SWEEPS_FRESH_MS = 24 * 60 * 60 * 1000;
 
 const foldersQuerySchema = z.object({ path: z.string().max(1024).default("") });
 const browseQuerySchema = z.object({ place: z.string().regex(/^[a-z0-9-]{1,32}$/), path: z.string().max(1024).default("") });
@@ -400,8 +407,9 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   // One limit (Room for kept video) for the copies and the films kept whole once
   // converted all through (cache.ts): past it, what was used longest ago goes.
   const copyId = (key: CopyKey) => `${key.itemId}:${key.rung}:${key.audio}`;
-  const trimCache = (justMade: string | null = null) => {
-    if (!copies) return;
+  /** How many kept things it removed. */
+  const trimCache = (justMade: string | null = null): number => {
+    if (!copies) return 0;
     const pinned = keepReady.pinned();
     const things: KeptThing[] = [
       ...copies.readyItems().map((copy) => ({ kind: "copy" as const, id: copyId(copy.key), sizeBytes: copy.sizeBytes, usedAt: copy.usedAt, held: copyId(copy.key) === justMade })),
@@ -413,10 +421,12 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     const settings = readCopies(db);
     const stale = unusedFor(things, settings.retentionDays, Date.now());
     const rest = things.filter((thing) => !stale.includes(thing));
-    for (const thing of [...stale, ...overLimit(rest, settings.limitGb * 1024 ** 3)]) {
+    const going = [...stale, ...overLimit(rest, settings.limitGb * 1024 ** 3)];
+    for (const thing of going) {
       if (thing.kind === "film") hls?.removeKept(thing.id);
       else if (ready.has(thing.id)) copies.remove(ready.get(thing.id)!);
     }
+    return going.length;
   };
   if (hls) hls.onKept = () => trimCache();
   if (copies) copies.onReady = (key) => trimCache(copyId(key));
@@ -697,25 +707,34 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     if (ownsArtDir) fs.rmSync(artDir, { recursive: true, force: true });
   });
 
-  // Old events and long-detached libraries go on start and once a day after.
+  // Old events and long-detached libraries go once a day. Home schedules it
+  // (Scheduled jobs › Tidy the video app, POST /admin/maintenance/sweep) and says
+  // so with each library sync; while it does, the engine's own timer stands down.
+  // A home too old to schedule it — or one gone quiet for a day — leaves the
+  // engine to sweep on start and every day after, as it always did.
   const sweep = () => {
-    pruneEvents(db, EVENT_RETENTION_DAYS);
+    const events = pruneEvents(db, EVENT_RETENTION_DAYS);
     const purged = purgeDetached(db);
     if (purged > 0) recordEvent(db, { level: "info", event: "library.purged", detail: `${purged} library(ies) detached for over 30 days were removed` });
-    purgeOrphanProgress(db);
-    copies?.purgeOrphans();
+    const orphans = purgeOrphanProgress(db)
+      + (copies?.purgeOrphans() ?? 0)
+      + purgeOrphanProbes(db)
+      + purgeOrphanMarkers(db)
+      + purgeOrphanDetected(db)
+      + purgeOrphanMetadata(db, artDir);
     // Kept video that has gone unused past its days (Retention) goes with the day's sweep.
-    trimCache();
-    purgeOrphanProbes(db);
-    purgeOrphanMarkers(db);
-    purgeOrphanDetected(db);
-    purgeOrphanMetadata(db, artDir);
+    const trimmed = trimCache();
     rebuildSets(db, artDir);
     // In slices: on a big library the whole cast is seconds of work.
     void rebuildAllCredits(db, artDir).catch((err) => app.log.warn({ err }, "Could not work out the cast and crew again"));
+    return { events, libraries: purged, orphans, kept: trimmed };
   };
-  sweep();
-  const daily = setInterval(sweep, 24 * 60 * 60 * 1000);
+  const homeSweeps = () => {
+    const at = readHomeSweepsAt(db);
+    return at !== null && Date.now() - at < HOME_SWEEPS_FRESH_MS;
+  };
+  if (!homeSweeps()) sweep();
+  const daily = setInterval(() => { if (!homeSweeps()) sweep(); }, 24 * 60 * 60 * 1000);
   daily.unref();
 
   app.setChildLoggerFactory(function (logger, bindings, loggerOptions, raw) {
@@ -1567,7 +1586,8 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
 
   // Home's whole list now and then: a library missing from it is detached, never dropped.
   app.post(`${API}/admin/libraries/sync`, { preHandler: requireAdmin }, async (request) => {
-    const { ids } = syncBodySchema.parse(request.body);
+    const { ids, sweepByHome } = syncBodySchema.parse(request.body);
+    if (sweepByHome) saveHomeSweepsAt(db, Date.now());
     const result = syncLibraries(db, ids);
     if (result.detached.length > 0 || result.reattached.length > 0) {
       note(request, "info", "library.synced", { detail: `detached ${result.detached.join(", ") || "none"}; reattached ${result.reattached.join(", ") || "none"}` });
@@ -1582,6 +1602,13 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     const removed = forgetHistory(db, historyIdFor("", id));
     if (removed > 0) note(request, "info", "history.forgotten", { detail: `${removed} progress row(s) of a deleted viewing profile` });
     return { removed };
+  });
+
+  // Home's Scheduled jobs › Tidy the video app (and its Run now): the day's sweep, now.
+  app.post(`${API}/admin/maintenance/sweep`, { preHandler: requireAdmin }, async (request) => {
+    const result = sweep();
+    note(request, "info", "maintenance.swept", { detail: `${result.events} old event(s), ${result.libraries} detached library(ies), ${result.orphans} orphan row(s), ${result.kept} kept video(s)` });
+    return result;
   });
 
   app.post(`${API}/admin/libraries/:id/scan`, { preHandler: requireAdmin }, async (request, reply) => {

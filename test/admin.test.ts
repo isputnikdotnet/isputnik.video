@@ -114,6 +114,31 @@ describe("admin routes", () => {
     expect((await get("/video/api/admin/events?event=backup.taken", admin)).json().total).toBe(1);
   });
 
+  it("run the day's sweep when home's schedule asks, and say what it took", async () => {
+    const sweep = (headers: Record<string, string>) => app.inject({ method: "POST", url: "/video/api/admin/maintenance/sweep", headers });
+    expect((await sweep(mum)).statusCode).toBe(403);
+    const res = await sweep(admin);
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ events: expect.any(Number), libraries: 0, orphans: 0, kept: 0 });
+    expect((await get("/video/api/admin/events?event=maintenance.swept", admin)).json().total).toBe(1);
+  });
+
+  it("remember that home schedules the sweep, from the library sync that says so", async () => {
+    const settingOf = async () => {
+      const copy = new Database((await get("/video/api/admin/backup", admin)).rawPayload);
+      const row = copy.prepare("SELECT value FROM settings WHERE key = 'homeSweepsAt'").get() as { value: string } | undefined;
+      copy.close();
+      return row ? Number(JSON.parse(row.value)) : null;
+    };
+    const sync = (payload: object) => app.inject({ method: "POST", url: "/video/api/admin/libraries/sync", headers: admin, payload });
+    // An older home says nothing: the engine keeps its own timer.
+    expect((await sync({ ids: [] })).statusCode).toBe(200);
+    expect(await settingOf()).toBeNull();
+    const before = Date.now();
+    expect((await sync({ ids: [], sweepByHome: true })).statusCode).toBe(200);
+    expect(await settingOf()).toBeGreaterThanOrEqual(before);
+  });
+
   it("hand out the log tail", async () => {
     await get("/video/api/me", mum);
     const body = (await get("/video/api/admin/log?lines=50", admin)).json();

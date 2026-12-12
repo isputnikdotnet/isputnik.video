@@ -126,3 +126,23 @@ export function readDetection(db: Db): DetectionSettings {
 export function saveDetection(db: Db, settings: DetectionSettings): void {
   save(db, DETECTION_KEY, settings);
 }
+
+// The day's sweep (app.ts) on home's clock: a home that schedules it (Scheduled
+// jobs › Tidy the video app, home 4.108+) says so with each library sync, and the
+// engine's own daily timer stands down while that word is fresh. A home too old
+// to say it, or one that stopped calling, leaves the engine sweeping by itself.
+const HOME_SWEEPS_KEY = "homeSweepsAt";
+
+export function readHomeSweepsAt(db: Db): number | null {
+  const row = db.prepare("SELECT value FROM settings WHERE key = ?").get(HOME_SWEEPS_KEY) as { value: string } | undefined;
+  try {
+    const value: unknown = row ? JSON.parse(row.value) : null;
+    return typeof value === "number" && Number.isFinite(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveHomeSweepsAt(db: Db, at: number): void {
+  save(db, HOME_SWEEPS_KEY, at);
+}
