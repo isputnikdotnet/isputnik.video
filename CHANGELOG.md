@@ -3,6 +3,11 @@
 Every release, newest first. Generated from `changelog.json` by `npm run changelog` —
 edit that file, not this one.
 
+## 0.43.0 — The daily tidy on home's schedule
+
+- **Home sets the time of the daily tidy.** Once a day the video app forgets old events, libraries detached for over 30 days and records of files that are gone, removes kept video past its Retention, and works out film sets and cast & crew again. Until now that happened at whatever hour the container started. Home 4.108 lists it on **Infrastructure › Scheduled jobs** as **Tidy the video app**, where it can be moved, switched off or run now.
+- **The engine's own timer stands down only while home runs it.** A home that schedules the tidy says so each time it syncs the library list. A home too old to say it, or one that stops syncing for a day, leaves the engine tidying by itself as before.
+
 ## 0.42.1 — 0.42.0, published
 
 - **0.42.0 was tagged but its image was never published**: a test of the list of folders offered for video failed on the build machine, which has disks of its own. The test now pins only the two locations it is about. Everything in 0.42.0 — the folder for video chosen in home, kept video that goes when unused, more about each play — arrives with this release.

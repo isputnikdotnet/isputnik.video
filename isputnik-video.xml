@@ -37,9 +37,13 @@ The video engine for isputnik.home, in a container of its own: TV shows and movi
 This is an add-on for isputnik.home and does nothing on its own: it has no sign-in and no pages. Install it beside the isputnik container; video libraries are added, shared and watched in isputnik.home. Set it up from isputnik.home, on Control panel, Settings, Apps, Video. Before installing, press Generate secret there and copy it (it is shown once); paste it into the Gateway Secret field below, which is required. Give the container your video share as Video Folders (read-only: the engine never writes to it). Once it runs, enter its address on the same page (http://[your Unraid IP]:4300 as installed here) and press Test connection, which then says Paired. Then add a library under Control panel, Library, Libraries, Add library, Video. Needs isputnik.home 4.38 or newer.
   </Overview>
 
-  <Date>1795521600</Date>
+  <Date>1797076800</Date>
   <Changes>
-### 2026.11.24 — 0.42.1 0.42.0, published
+### 2026.12.12 — 0.43.0 The daily tidy on home's schedule
+- **Home sets the time of the daily tidy.** Once a day the video app forgets old events, libraries detached for over 30 days and records of files that are gone, removes kept video past its Retention, and works out film sets and cast &amp; crew again. Until now that happened at whatever hour the container started. Home 4.108 lists it on **Infrastructure › Scheduled jobs** as **Tidy the video app**, where it can be moved, switched off or run now.
+- **The engine's own timer stands down only while home runs it.** A home that schedules the tidy says so each time it syncs the library list. A home too old to say it, or one that stops syncing for a day, leaves the engine tidying by itself as before.
+
+### 2026.11.23 — 0.42.1 0.42.0, published
 - **0.42.0 was tagged but its image was never published**: a test of the list of folders offered for video failed on the build machine, which has disks of its own. The test now pins only the two locations it is about. Everything in 0.42.0 — the folder for video chosen in home, kept video that goes when unused, more about each play — arrives with this release.
 
 ### 2026.11.23 — 0.42.0 The folder for video, chosen in home
@@ -62,10 +66,6 @@ This is an add-on for isputnik.home and does nothing on its own: it has no sign-
 
 ### 2026.11.12 — 0.38.1 Diagnostics, released
 - **0.38.0 reaches the image.** It was never published: a test that runs before the image is built looked at the conversion's memory and disk once, right as a new segment sat on the disk on its way into memory, and failed. It now waits for that moment to pass. This release carries everything in 0.38.0: the engine's part of home's diagnostics report (home 4.89.0), and the GPU's recent failures kept with ffmpeg's own words.
-
-### 2026.11.12 — 0.38.0 Diagnostics for bug reports
-- **The engine reports on itself for a bug report.** Home's new Control panel › Infrastructure › Diagnostics page asks it for its version and machine, the ffmpeg it runs, what the GPU check found, its conversion settings, its libraries' counts and states, and the warnings and errors in its log. Home hides names, folders and addresses unless the admin asks to include them, and nothing leaves home unless the admin copies the report out. Needs isputnik.home 4.89.0 to be seen.
-- **The GPU's recent failures are kept with ffmpeg's own words.** The last ten, each with when it happened and whether it counted towards setting the GPU aside (a film without HDR mastering data doesn't). Before, only the count was kept, so a report of "the GPU isn't used" came with nothing to go on.
   </Changes>
 
   <Requires>Needs the isputnik (isputnik.home) container, version 4.38 or newer, installed on the same server. The engine is reached only through it.</Requires>
