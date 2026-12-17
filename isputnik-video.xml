@@ -37,8 +37,12 @@ The video engine for isputnik.home, in a container of its own: TV shows and movi
 This is an add-on for isputnik.home and does nothing on its own: it has no sign-in and no pages. Install it beside the isputnik container; video libraries are added, shared and watched in isputnik.home. Set it up from isputnik.home, on Control panel, Settings, Apps, Video. Before installing, press Generate secret there and copy it (it is shown once); paste it into the Gateway Secret field below, which is required. Give the container your video share as Video Folders (read-only: the engine never writes to it). Once it runs, enter its address on the same page (http://[your Unraid IP]:4300 as installed here) and press Test connection, which then says Paired. Then add a library under Control panel, Library, Libraries, Add library, Video. Needs isputnik.home 4.38 or newer.
   </Overview>
 
-  <Date>1797076800</Date>
+  <Date>1797508800</Date>
   <Changes>
+### 2026.12.17 — 0.43.1 Security update
+- **Security update.** The library that reads .nfo files (fast-xml-parser) is updated to fix two flaws that let a crafted file make it spend a long time on it (GHSA-7cfw-w2rf-f3jc, GHSA-474x-hrwr-fgx4), so a bad .nfo in a library could slow a scan. The library that compares version numbers (semver) is updated too (GHSA-rfgr-cjwv-66j6). Nothing changes in how the app works.
+- **Development tools updated**: the test runner, the linter and the tool that starts the development server, to fix flaws in them. None of them is part of the installed app.
+
 ### 2026.12.12 — 0.43.0 The daily tidy on home's schedule
 - **Home sets the time of the daily tidy.** Once a day the video app forgets old events, libraries detached for over 30 days and records of files that are gone, removes kept video past its Retention, and works out film sets and cast &amp; crew again. Until now that happened at whatever hour the container started. Home 4.108 lists it on **Infrastructure › Scheduled jobs** as **Tidy the video app**, where it can be moved, switched off or run now.
 - **The engine's own timer stands down only while home runs it.** A home that schedules the tidy says so each time it syncs the library list. A home too old to say it, or one that stops syncing for a day, leaves the engine tidying by itself as before.
@@ -63,9 +67,6 @@ This is an add-on for isputnik.home and does nothing on its own: it has no sign-
 - **A scan or metadata pass cut short is finished on start.** Stopping or updating the container in the middle of one left the library half scanned, or titles without posters, until someone asked again. Each is now taken up again when the engine starts; a plain restart asks TMDB nothing.
 - **A metadata pass shows how far it is, and stops retrying frames that can't be taken.** Home showed "Up to date" through the whole of a long pass. And an episode whose picture ffmpeg couldn't grab was tried three times on every pass: 12,752 of them made one pass take 25 minutes doing nothing else. They wait now until the file changes.
 - The hardware test, disk check, what is playing now and the logging levels are seen on home's Control panel › Infrastructure › Diagnostics, in the home release after 4.89.1.
-
-### 2026.11.12 — 0.38.1 Diagnostics, released
-- **0.38.0 reaches the image.** It was never published: a test that runs before the image is built looked at the conversion's memory and disk once, right as a new segment sat on the disk on its way into memory, and failed. It now waits for that moment to pass. This release carries everything in 0.38.0: the engine's part of home's diagnostics report (home 4.89.0), and the GPU's recent failures kept with ffmpeg's own words.
   </Changes>
 
   <Requires>Needs the isputnik (isputnik.home) container, version 4.38 or newer, installed on the same server. The engine is reached only through it.</Requires>

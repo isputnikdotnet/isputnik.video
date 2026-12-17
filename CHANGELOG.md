@@ -3,6 +3,11 @@
 Every release, newest first. Generated from `changelog.json` by `npm run changelog` —
 edit that file, not this one.
 
+## 0.43.1 — Security update
+
+- **Security update.** The library that reads .nfo files (fast-xml-parser) is updated to fix two flaws that let a crafted file make it spend a long time on it (GHSA-7cfw-w2rf-f3jc, GHSA-474x-hrwr-fgx4), so a bad .nfo in a library could slow a scan. The library that compares version numbers (semver) is updated too (GHSA-rfgr-cjwv-66j6). Nothing changes in how the app works.
+- **Development tools updated**: the test runner, the linter and the tool that starts the development server, to fix flaws in them. None of them is part of the installed app.
+
 ## 0.43.0 — The daily tidy on home's schedule
 
 - **Home sets the time of the daily tidy.** Once a day the video app forgets old events, libraries detached for over 30 days and records of files that are gone, removes kept video past its Retention, and works out film sets and cast & crew again. Until now that happened at whatever hour the container started. Home 4.108 lists it on **Infrastructure › Scheduled jobs** as **Tidy the video app**, where it can be moved, switched off or run now.

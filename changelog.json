@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.43.1",
+    "label": "Security update",
+    "changes": [
+      "**Security update.** The library that reads .nfo files (fast-xml-parser) is updated to fix two flaws that let a crafted file make it spend a long time on it (GHSA-7cfw-w2rf-f3jc, GHSA-474x-hrwr-fgx4), so a bad .nfo in a library could slow a scan. The library that compares version numbers (semver) is updated too (GHSA-rfgr-cjwv-66j6). Nothing changes in how the app works.",
+      "**Development tools updated**: the test runner, the linter and the tool that starts the development server, to fix flaws in them. None of them is part of the installed app."
+    ]
+  },
+  {
     "version": "0.43.0",
     "label": "The daily tidy on home's schedule",
     "changes": [
